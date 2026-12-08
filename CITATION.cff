@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this replication package or interactive simulator, please cite it as below."
+title: "Escaping the Indicator Trap in Nature-Based Solutions: Dual-Clock Governance and Biophysical Circuit Breakers"
+type: software
+authors:
+  - name: "Jorge Andrick Parra Valencia, Andrés Rey Piedrahita, Bernardo Rey Moreno, Norberto Enrique Cárdenas Gómez"
+    affiliation: "Faculty of Engineering, Universidad Autónoma de Bucaramanga (UNAB), Bucaramanga, Colombia"
+version: "1.1.0"
+date-released: "2026-12-07"
