@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xmile version="1.2" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0" xmlns:isee="http://iseesystems.com/XMILE">
+	<header>
+		<options namespace="std, isee">
+			<uses_submodels/>
+		</options>
+		<name>indicator trap ecology</name>
+		<uuid>0128995c-33d1-4ad6-a81b-83de1f2699bf</uuid>
+		<vendor>isee systems, inc.</vendor>
+		<product version="4.5" isee:build_number="4109" isee:saved_by_v1="true" lang="en">Stella Architect</product>
+	</header>
+	<sim_specs isee:sim_duration="1.5" isee:run_prefix="Run" isee:simulation_delay="0.0365854" isee:restore_on_start="false" method="RK4" time_units="Years" isee:instantaneous_flows="false" isee:ignore_module_errors="false" isee:strict_units="true" isee:loop_scores="true" isee:loop_exhaustive_allowed="1000">
+		<start>1999</start>
+		<stop>2040</stop>
+		<dt>0.25</dt>
+	</sim_specs>
+	<model>
+		<variables>
+			<module name="The Map" isee:label="">
+				<connect to="Land_Cover.budget_disbursement_rate" from="The_Map.budget_disbursement_rate"/>
+				<connect to="Ecosystem_Resilience.circuit_breaker_active" from="The_Map.circuit_breaker_active"/>
+				<connect to="Land_Cover.dual_clock_active" from="The_Map.dual_clock_active"/>
+				<connect to="The_Map.actual_canopy_area" from="Land_Cover.actual_canopy_area"/>
+				<connect to="The_Map.Ecosystem_Resilience" from="Ecosystem_Resilience.Ecosystem_Resilience"/>
+				<connect to="The_Map.effective_depletion_window_tau" from="The_Territory.effective_depletion_window_tau"/>
+				<connect to="The_Map.moisture_ratio" from="The_Territory.moisture_ratio"/>
+				<connect to="The_Map.reference_total_area" from="Ecosystem_Resilience.reference_total_area"/>
+			</module>
+			<module name="Land Cover" isee:label="">
+				<connect to="Ecosystem_Resilience.actual_canopy_area" from="Land_Cover.actual_canopy_area"/>
+				<connect to="The_Map.actual_canopy_area" from="Land_Cover.actual_canopy_area"/>
+				<connect to="Ecosystem_Resilience.Monoculture_Plantation_Area" from="Land_Cover.Monoculture_Plantation_Area"/>
+				<connect to="The_Territory.Monoculture_Plantation_Area" from="Land_Cover.Monoculture_Plantation_Area"/>
+				<connect to="The_Territory.Native_Polyculture_Area" from="Land_Cover.Native_Polyculture_Area"/>
+				<connect to="Land_Cover.budget_disbursement_rate" from="The_Map.budget_disbursement_rate"/>
+				<connect to="Land_Cover.dual_clock_active" from="The_Map.dual_clock_active"/>
+				<connect to="Land_Cover.Ecosystem_Resilience" from="Ecosystem_Resilience.Ecosystem_Resilience"/>
+				<connect to="Land_Cover.moisture_stress_mortality" from="The_Territory.moisture_stress_mortality"/>
+			</module>
+			<module name="The Territory" isee:label="">
+				<connect to="The_Map.effective_depletion_window_tau" from="The_Territory.effective_depletion_window_tau"/>
+				<connect to="Ecosystem_Resilience.moisture_ratio" from="The_Territory.moisture_ratio"/>
+				<connect to="The_Map.moisture_ratio" from="The_Territory.moisture_ratio"/>
+				<connect to="Land_Cover.moisture_stress_mortality" from="The_Territory.moisture_stress_mortality"/>
+				<connect to="The_Territory.Monoculture_Plantation_Area" from="Land_Cover.Monoculture_Plantation_Area"/>
+				<connect to="The_Territory.Native_Polyculture_Area" from="Land_Cover.Native_Polyculture_Area"/>
+			</module>
+			<module name="Ecosystem Resilience" isee:label="">
+				<connect to="Land_Cover.Ecosystem_Resilience" from="Ecosystem_Resilience.Ecosystem_Resilience"/>
+				<connect to="The_Map.Ecosystem_Resilience" from="Ecosystem_Resilience.Ecosystem_Resilience"/>
+				<connect to="The_Map.reference_total_area" from="Ecosystem_Resilience.reference_total_area"/>
+				<connect to="Ecosystem_Resilience.actual_canopy_area" from="Land_Cover.actual_canopy_area"/>
+				<connect to="Ecosystem_Resilience.circuit_breaker_active" from="The_Map.circuit_breaker_active"/>
+				<connect to="Ecosystem_Resilience.moisture_ratio" from="The_Territory.moisture_ratio"/>
+				<connect to="Ecosystem_Resilience.Monoculture_Plantation_Area" from="Land_Cover.Monoculture_Plantation_Area"/>
+			</module>
+		</variables>
+	</model>
+	<model name="Ecosystem_Resilience">
+		<variables>
+			<aux name="overplanting stress">
+				<eqn>MAX(0, (actual_canopy_area - climate_carrying_capacity_area) // climate_carrying_capacity_area) * overplanting_gain</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="symptomatic input intensity">
+				<eqn>stability_bias_switch * MAX(0, symptomatic_threshold - Ecosystem_Resilience) * (1 - circuit_breaker_active)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="natural recovery coeff">
+				<eqn>0.05</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="symptomatic burden dampening">
+				<eqn>0.5</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="acidification rate">
+				<eqn>0.02</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="reference total area" access="output">
+				<eqn>35</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="burden shift erosion">
+				<eqn>0.08</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="climate carrying capacity area">
+				<eqn>31</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="overplanting gain">
+				<eqn>0.18</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="stability bias switch">
+				<eqn>1</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="symptomatic threshold">
+				<eqn>0.75</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<flow name="resilience recovery rate">
+				<eqn>natural_recovery_coeff * (1 - Ecosystem_Resilience) * moisture_ratio * (1 - symptomatic_burden_dampening * symptomatic_input_intensity)</eqn>
+				<non_negative/>
+				<units>1/Year</units>
+			</flow>
+			<flow name="resilience erosion rate">
+				<eqn>Ecosystem_Resilience * (overplanting_stress + acidification_rate * (Monoculture_Plantation_Area // reference_total_area) + burden_shift_erosion * symptomatic_input_intensity)</eqn>
+				<non_negative/>
+				<units>1/Year</units>
+			</flow>
+			<stock name="Ecosystem Resilience" access="output">
+				<eqn>0.76</eqn>
+				<inflow>resilience_recovery_rate</inflow>
+				<outflow>resilience_erosion_rate</outflow>
+				<units>Dimensionless</units>
+			</stock>
+		</variables>
+	</model>
+	<model name="Land_Cover">
+		<variables>
+			<aux name="monoculture funding share">
+				<eqn>MIN(share_max, MAX(share_min, base_mono_share + efficiency_bias_strength * (monoculture_kpi_speed - native_kpi_speed) * (1 - dual_clock_active)))</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="actual canopy area" access="output">
+				<eqn>Monoculture_Plantation_Area + Native_Polyculture_Area</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="vegetation coverage pct">
+				<eqn>(actual_canopy_area // loess_plateau_total_area) * percent_conversion_factor</eqn>
+				<units>Percent</units>
+			</aux>
+			<aux name="share max">
+				<eqn>0.95</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="share min">
+				<eqn>0.15</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="base mono share">
+				<eqn>0.5</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="efficiency bias strength">
+				<eqn>0.6</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="monoculture kpi speed">
+				<eqn>1.0</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="native kpi speed">
+				<eqn>0.4</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="cost per mha monoculture">
+				<eqn>0.33</eqn>
+				<units>Billion_USD/Mha</units>
+			</aux>
+			<aux name="cost per mha native">
+				<eqn>1.2</eqn>
+				<units>Billion_USD/Mha</units>
+			</aux>
+			<aux name="base mortality rate">
+				<eqn>0.02</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="base native loss rate">
+				<eqn>0.01</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="loess plateau total area">
+				<eqn>64</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="percent conversion factor">
+				<eqn>100</eqn>
+				<units>Percent</units>
+			</aux>
+			<aux name="max plantable fraction">
+				<eqn>0.72</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="land availability">
+				<eqn>MAX(0, 1 - actual_canopy_area // (loess_plateau_total_area * max_plantable_fraction))</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<flow name="monoculture planting rate">
+				<eqn>(budget_disbursement_rate * monoculture_funding_share) // cost_per_mha_monoculture * land_availability</eqn>
+				<non_negative/>
+				<units>Mha/Years</units>
+			</flow>
+			<flow name="monoculture mortality rate">
+				<eqn>Monoculture_Plantation_Area * (base_mortality_rate + moisture_stress_mortality * (1 - Ecosystem_Resilience))</eqn>
+				<non_negative/>
+				<units>Mha/Years</units>
+			</flow>
+			<flow name="native restoration rate">
+				<eqn>(budget_disbursement_rate * (1 - monoculture_funding_share)) // cost_per_mha_native * land_availability</eqn>
+				<non_negative/>
+				<units>Mha/Years</units>
+			</flow>
+			<flow name="native loss rate">
+				<eqn>Native_Polyculture_Area * base_native_loss_rate</eqn>
+				<non_negative/>
+				<units>Mha/Years</units>
+			</flow>
+			<stock name="Monoculture Plantation Area" access="output">
+				<eqn>3.6</eqn>
+				<inflow>monoculture_planting_rate</inflow>
+				<outflow>monoculture_mortality_rate</outflow>
+				<units>Mha</units>
+			</stock>
+			<stock name="Native Polyculture Area" access="output">
+				<eqn>16.6</eqn>
+				<inflow>native_restoration_rate</inflow>
+				<outflow>native_loss_rate</outflow>
+				<units>Mha</units>
+			</stock>
+		</variables>
+	</model>
+	<model name="The_Map">
+		<variables>
+			<aux name="lambda reporting delay">
+				<eqn>0.5</eqn>
+				<units>Years</units>
+			</aux>
+			<aux name="baseline annual funding">
+				<eqn>1.0</eqn>
+				<units>Billion_USD/Year</units>
+			</aux>
+			<aux name="success reward elasticity">
+				<eqn>1.0</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="target canopy kpi">
+				<eqn>19.0</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="budget cycle time">
+				<eqn>1.0</eqn>
+				<units>Years</units>
+			</aux>
+			<aux name="policy start year">
+				<eqn>2010</eqn>
+				<units>Years</units>
+			</aux>
+			<aux name="dual clock policy switch">
+				<eqn>0</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="dual clock active" access="output">
+				<eqn>dual_clock_policy_switch * STEP(1, policy_start_year)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="circuit breaker switch">
+				<eqn>0</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="circuit breaker active" access="output">
+				<eqn>circuit_breaker_switch * STEP(1, policy_start_year)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="cb moisture trigger">
+				<eqn>0.78</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="cb resilience trigger">
+				<eqn>0.68</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="cb reduced multiplier">
+				<eqn>0.25</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="moisture deficit flag">
+				<eqn>MAX(0, cb_moisture_trigger - moisture_ratio) // MAX(0, cb_moisture_trigger - moisture_ratio)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="resilience deficit flag">
+				<eqn>MAX(0, cb_resilience_trigger - Ecosystem_Resilience) // MAX(0, cb_resilience_trigger - Ecosystem_Resilience)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="cb condition triggered">
+				<eqn>MIN(1, moisture_deficit_flag + resilience_deficit_flag)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="circuit breaker engaged">
+				<eqn>circuit_breaker_active * cb_condition_triggered</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="circuit breaker multiplier">
+				<eqn>1 - circuit_breaker_engaged * (1 - cb_reduced_multiplier)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="ontological gap">
+				<eqn>(Reported_Canopy_KPI // reference_total_area) - Ecosystem_Resilience</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="control ratio lambda over tau">
+				<eqn>lambda_reporting_delay // effective_depletion_window_tau</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<flow name="kpi reporting adjustment">
+				<eqn>(actual_canopy_area - Reported_Canopy_KPI) // lambda_reporting_delay</eqn>
+				<units>Mha/Years</units>
+			</flow>
+			<flow name="budget allocation rate">
+				<eqn>baseline_annual_funding * (1 + success_reward_elasticity * MAX(0, (Reported_Canopy_KPI - target_canopy_kpi) // target_canopy_kpi)) * circuit_breaker_multiplier</eqn>
+				<non_negative/>
+				<units>Billion_USD/Year</units>
+			</flow>
+			<flow name="budget disbursement rate" access="output">
+				<eqn>Program_Funding_Pool // budget_cycle_time</eqn>
+				<non_negative/>
+				<units>Billion_USD/Year</units>
+			</flow>
+			<stock name="Reported Canopy KPI">
+				<eqn>19.0</eqn>
+				<inflow>kpi_reporting_adjustment</inflow>
+				<units>Mha</units>
+			</stock>
+			<stock name="Program Funding Pool">
+				<eqn>1.0</eqn>
+				<inflow>budget_allocation_rate</inflow>
+				<outflow>budget_disbursement_rate</outflow>
+				<units>Billion_USD</units>
+			</stock>
+		</variables>
+	</model>
+	<model name="The_Territory">
+		<variables>
+			<aux name="moisture ratio" access="output">
+				<eqn>Deep_Soil_Moisture // initial_soil_moisture</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="moisture safeguard factor">
+				<eqn>MIN(1, moisture_ratio // moisture_safeguard_threshold)</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="moisture stress mortality" access="output">
+				<eqn>(MAX(0, (critical_moisture_threshold - moisture_ratio) // critical_moisture_threshold))^2 * collapse_severity</eqn>
+				<units>1/Year</units>
+			</aux>
+			<aux name="net soil moisture drain">
+				<eqn>MAX(0, evapotranspiration_drain - natural_recharge_rate)</eqn>
+				<units>mm/Year</units>
+			</aux>
+			<aux name="effective depletion window tau" access="output">
+				<eqn>Deep_Soil_Moisture // net_soil_moisture_drain</eqn>
+				<units>Years</units>
+			</aux>
+			<aux name="annual precipitation infiltration">
+				<eqn>120</eqn>
+				<units>mm/Year</units>
+			</aux>
+			<aux name="recharge native gain">
+				<eqn>0.15</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="reference native area">
+				<eqn>20</eqn>
+				<units>Mha</units>
+			</aux>
+			<aux name="base soil evap">
+				<eqn>106.2</eqn>
+				<units>mm/Year</units>
+			</aux>
+			<aux name="monoculture water extraction coeff">
+				<eqn>5.2</eqn>
+				<units>mm/Year/Mha</units>
+			</aux>
+			<aux name="native water extraction coeff">
+				<eqn>0.6</eqn>
+				<units>mm/Year/Mha</units>
+			</aux>
+			<aux name="initial soil moisture">
+				<eqn>1800</eqn>
+				<units>mm</units>
+			</aux>
+			<aux name="moisture safeguard threshold">
+				<eqn>1.0</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="critical moisture threshold">
+				<eqn>0.62</eqn>
+				<units>Dimensionless</units>
+			</aux>
+			<aux name="collapse severity">
+				<eqn>0.35</eqn>
+				<units>1/Year</units>
+			</aux>
+			<flow name="natural recharge rate">
+				<eqn>annual_precipitation_infiltration * (1 + recharge_native_gain * (Native_Polyculture_Area // reference_native_area))</eqn>
+				<non_negative/>
+				<units>mm/Year</units>
+			</flow>
+			<flow name="evapotranspiration drain">
+				<eqn>(base_soil_evap + monoculture_water_extraction_coeff * Monoculture_Plantation_Area + native_water_extraction_coeff * Native_Polyculture_Area) * moisture_safeguard_factor</eqn>
+				<non_negative/>
+				<units>mm/Year</units>
+			</flow>
+			<stock name="Deep Soil Moisture">
+				<eqn>1800</eqn>
+				<inflow>natural_recharge_rate</inflow>
+				<outflow>evapotranspiration_drain</outflow>
+				<units>mm</units>
+			</stock>
+		</variables>
+	</model>
+</xmile>
