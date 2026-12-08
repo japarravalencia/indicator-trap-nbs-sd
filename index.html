@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Escaping the Indicator Trap — Interactive Policy Flight Simulator (1999–2040)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 1.8rem auto; max-width: 1080px; background: #f8fafc; color: #0f172a; padding: 0 1rem; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    h1 { font-size: 1.35rem; color: #0c2340; margin: 0 0 0.35rem 0; }
+    .sub { color: #475569; font-size: 0.88rem; margin: 0 0 0.9rem 0; }
+    .btns { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+    button { border: 1px solid #0f766e; background: #f0fdfa; color: #0f766e; padding: 0.42rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+    button.active { background: #0f766e; color: #fff; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; background: #f8fafc; padding: 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 0.9rem; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; color: #1e293b; margin-bottom: 0.25rem; }
+    .ctrl input[type="range"] { width: 100%; accent-color: #0f766e; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+    .kpi { background: #f1f5f9; padding: 0.75rem; border-radius: 8px; border-left: 4px solid #1b4f72; }
+    .kpi.good { border-left-color: #0f766e; background: #f0fdfa; }
+    .kpi.bad { border-left-color: #922b21; background: #fef2f2; }
+    .kpi span { display: block; font-size: 0.78rem; color: #475569; }
+    .kpi strong { font-size: 1.25rem; color: #0c2340; }
+    svg { width: 100%; height: 310px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+    .insight { background: #eff6ff; border-left: 4px solid #1d4ed8; padding: 0.85rem 1rem; border-radius: 6px; font-size: 0.88rem; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Escaping the Indicator Trap in Nature-Based Solutions — Interactive Policy Flight Simulator</h1>
+    <p class="sub">Authors: Jorge Andrick Parra Valencia, Andr&eacute;s Rey Piedrahita, Bernardo Rey Moreno, Norberto Enrique C&aacute;rdenas G&oacute;mez &mdash; <em>Environmental Science &amp; Policy</em>. Live RK4 integrator (&Delta;t = 0.25 yr, 1999&ndash;2040) matching <code>IndicatorTrap_LoessPlateau.stmx</code>.</p>
+    <div class="btns" id="presets"></div>
+    <div class="controls">
+      <div class="ctrl"><label>Dual-Clock Funding <span id="v_dc">OFF</span></label><input id="dc" type="range" min="0" max="1" step="1" value="1"/></div>
+      <div class="ctrl"><label>Shadow-Audit Circuit Breaker <span id="v_cb">ON</span></label><input id="cb" type="range" min="0" max="1" step="1" value="1"/></div>
+      <div class="ctrl"><label>Policy Start Year <span id="v_yr">2010</span></label><input id="yr" type="range" min="2005" max="2030" step="1" value="2010"/></div>
+      <div class="ctrl"><label>CB Moisture Trigger <span id="v_trig">0.78</span></label><input id="trig" type="range" min="0.65" max="0.90" step="0.01" value="0.78"/></div>
+      <div class="ctrl"><label>Climate Carrying Capacity (Mha) <span id="v_cap">31</span></label><input id="cap" type="range" min="24" max="38" step="1" value="31"/></div>
+    </div>
+    <div class="grid" id="kpis"></div>
+  </div>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 860 310"></svg>
+    <p style="font-size:0.82rem;color:#475569;margin:0.5rem 0 0.7rem 0;">
+      <strong style="color:#1b4f72;">— Navy:</strong> Canopy Coverage (0–100% scaled 0–1) &nbsp;|&nbsp;
+      <strong style="color:#922b21;">— Crimson:</strong> Deep Soil Moisture Ratio (dotted: 0.62 drought threshold) &nbsp;|&nbsp;
+      <strong style="color:#0f766e;">— Teal:</strong> Ecosystem Resilience (0–1) &nbsp;|&nbsp;
+      <strong style="color:#d68910;">-- Amber:</strong> Ontological Gap (Map &minus; Territory)
+    </p>
+    <div class="insight" id="insight"></div>
+  </div>
+  <script>
+    const PRESETS = [
+      { id: "S0", label: "S0: Baseline (Single-Clock KPI)", dc: 0, cb: 0, yr: 2010, trig: 0.78, cap: 31 },
+      { id: "S1", label: "S1: Dual-Clock Only (2010)", dc: 1, cb: 0, yr: 2010, trig: 0.78, cap: 31 },
+      { id: "S2", label: "S2: Circuit Breaker Only (2010)", dc: 0, cb: 1, yr: 2010, trig: 0.78, cap: 31 },
+      { id: "S3", label: "S3: Coordinated Re-coupling (2010)", dc: 1, cb: 1, yr: 2010, trig: 0.78, cap: 31 },
+      { id: "S4", label: "S4: Delayed Reform (2025)", dc: 1, cb: 1, yr: 2025, trig: 0.78, cap: 31 }
+    ];
+    function deriv(t, y, p) {
+      const [kpi, fund, mono, nat, dsm, res] = y;
+      const canopy = mono + nat;
+      const land = Math.max(0, 1 - canopy / (64 * 0.72));
+      const sp = t >= p.yr ? 1 : 0;
+      const dcA = p.dc * sp, cbA = p.cb * sp;
+      const mRat = dsm / 1800, mSafe = Math.min(1, mRat);
+      const mFlag = (p.trig - mRat) > 0 ? 1 : 0;
+      const rFlag = (0.68 - res) > 0 ? 1 : 0;
+      const cbEng = cbA * Math.min(1, mFlag + rFlag);
+      const cbMult = 1 - cbEng * 0.75;
+      const kpiAdj = (canopy - kpi) / 0.5;
+      const bAlloc = Math.max(0, 1.0 * (1 + Math.max(0, (kpi - 19) / 19)) * cbMult);
+      const bDisb = Math.max(0, fund);
+      const mShare = Math.min(0.95, Math.max(0.15, 0.5 + 0.6 * 0.6 * (1 - dcA)));
+      const mStress = Math.pow(Math.max(0, (0.62 - mRat) / 0.62), 2) * 0.35;
+      const mPlant = Math.max(0, (bDisb * mShare) / 0.33 * land);
+      const mMort = Math.max(0, mono * (0.02 + mStress * (1 - res)));
+      const nRest = Math.max(0, (bDisb * (1 - mShare)) / 1.2 * land);
+      const nLoss = Math.max(0, nat * 0.01);
+      const rech = Math.max(0, 120 * (1 + 0.15 * (nat / 20)));
+      const et = Math.max(0, (106.2 + 5.2 * mono + 0.6 * nat) * mSafe);
+      const over = Math.max(0, (canopy - p.cap) / p.cap) * 0.18;
+      const symp = Math.max(0, 0.75 - res) * (1 - cbA);
+      const rRec = Math.max(0, 0.05 * (1 - res) * mRat * (1 - 0.5 * symp));
+      const rEro = Math.max(0, res * (over + 0.02 * (mono / 35) + 0.08 * symp));
+      return { dy: [kpiAdj, bAlloc - bDisb, mPlant - mMort, nRest - nLoss, rech - et, rRec - rEro], veg: (canopy / 64) * 100, mRat, res, gap: (kpi / 35) - res };
+    }
+    function runRK4(p) {
+      let y = [19.0, 1.0, 3.6, 16.6, 1800.0, 0.76];
+      const dt = 0.25, steps = (2040 - 1999) / dt;
+      const out = { t: [], veg: [], mRat: [], res: [], gap: [] };
+      for (let i = 0; i <= steps; i++) {
+        const t = 1999 + i * dt;
+        const d1 = deriv(t, y, p);
+        out.t.push(t); out.veg.push(d1.veg); out.mRat.push(d1.mRat); out.res.push(d1.res); out.gap.push(d1.gap);
+        if (i < steps) {
+          const y2 = y.map((v, j) => Math.max(0, v + 0.5 * dt * d1.dy[j]));
+          const d2 = deriv(t + 0.5 * dt, y2, p);
+          const y3 = y.map((v, j) => Math.max(0, v + 0.5 * dt * d2.dy[j]));
+          const d3 = deriv(t + 0.5 * dt, y3, p);
+          const y4 = y.map((v, j) => Math.max(0, v + dt * d3.dy[j]));
+          const d4 = deriv(t + dt, y4, p);
+          y = y.map((v, j) => Math.max(0, v + (dt / 6) * (d1.dy[j] + 2 * d2.dy[j] + 2 * d3.dy[j] + d4.dy[j])));
+        }
+      }
+      return out;
+    }
+    const pBox = document.getElementById("presets");
+    PRESETS.forEach((pr) => {
+      const b = document.createElement("button");
+      b.textContent = pr.label; b.dataset.id = pr.id;
+      b.onclick = () => {
+        document.getElementById("dc").value = pr.dc; document.getElementById("cb").value = pr.cb;
+        document.getElementById("yr").value = pr.yr; document.getElementById("trig").value = pr.trig;
+        document.getElementById("cap").value = pr.cap; update(pr.id);
+      };
+      pBox.appendChild(b);
+    });
+    ["dc", "cb", "yr", "trig", "cap"].forEach((id) => { document.getElementById(id).oninput = () => update(""); });
+    function toPts(arr, div = 1) {
+      return arr.map((v, i) => {
+        const x = 48 + (i / (arr.length - 1)) * 785;
+        const yv = Math.max(-0.25, Math.min(1.08, v / div));
+        const y = 265 - ((yv + 0.25) / 1.33) * 235;
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" ");
+    }
+    function update(activeId) {
+      [...pBox.children].forEach((b) => b.classList.toggle("active", b.dataset.id === activeId));
+      const p = {
+        dc: +document.getElementById("dc").value, cb: +document.getElementById("cb").value,
+        yr: +document.getElementById("yr").value, trig: +document.getElementById("trig").value,
+        cap: +document.getElementById("cap").value
+      };
+      document.getElementById("v_dc").textContent = p.dc ? "ON" : "OFF";
+      document.getElementById("v_cb").textContent = p.cb ? "ON" : "OFF";
+      document.getElementById("v_yr").textContent = p.yr;
+      document.getElementById("v_trig").textContent = p.trig.toFixed(2);
+      document.getElementById("v_cap").textContent = p.cap;
+      const s = runRK4(p), n = s.t.length - 1;
+      const cov = s.veg[n], moist = s.mRat[n], res = s.res[n], gap = s.gap[n];
+      const rCls = res >= 0.68 ? "good" : (res < 0.40 ? "bad" : "");
+      const mCls = moist >= 0.62 ? "good" : "bad";
+      const gCls = gap <= 0.20 ? "good" : (gap > 0.60 ? "bad" : "");
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi"><span>2040 Canopy Coverage (Map)</span><strong>${cov.toFixed(1)}%</strong></div>
+        <div class="kpi ${mCls}"><span>2040 Deep Soil Moisture Ratio</span><strong>${moist.toFixed(3)}</strong></div>
+        <div class="kpi ${rCls}"><span>2040 Ecosystem Resilience</span><strong>${res.toFixed(3)}</strong></div>
+        <div class="kpi ${gCls}"><span>2040 Ontological Gap</span><strong>${gap.toFixed(3)}</strong></div>`;
+      const yThresh = (265 - ((0.62 + 0.25) / 1.33) * 235).toFixed(1);
+      const yZero = (265 - ((0.0 + 0.25) / 1.33) * 235).toFixed(1);
+      const xPol = (48 + ((p.yr - 1999) / 41) * 785).toFixed(1);
+      document.getElementById("chart").innerHTML = `
+        <line x1="48" y1="${yZero}" x2="833" y2="${yZero}" stroke="#cbd5e1" stroke-width="1"/>
+        <line x1="48" y1="${yThresh}" x2="833" y2="${yThresh}" stroke="#922b21" stroke-dasharray="3,3" stroke-width="1.2"/>
+        <line x1="${xPol}" y1="25" x2="${xPol}" y2="270" stroke="#64748b" stroke-dasharray="4,4" stroke-width="1"/>
+        <text x="${+xPol + 4}" y="38" font-size="11" fill="#475569">Policy ${p.yr}</text>
+        <text x="54" y="${+yThresh - 4}" font-size="10" fill="#922b21">Critical Drought Threshold (0.62)</text>
+        <polyline fill="none" stroke="#1b4f72" stroke-width="2.4" points="${toPts(s.veg, 100)}"/>
+        <polyline fill="none" stroke="#922b21" stroke-width="2.4" points="${toPts(s.mRat, 1)}"/>
+        <polyline fill="none" stroke="#0f766e" stroke-width="2.8" points="${toPts(s.res, 1)}"/>
+        <polyline fill="none" stroke="#d68910" stroke-width="2.0" stroke-dasharray="6,3" points="${toPts(s.gap, 1)}"/>
+        <text x="48" y="294" font-size="11" fill="#475569">1999</text>
+        <text x="244" y="294" font-size="11" fill="#475569">2010</text>
+        <text x="440" y="294" font-size="11" fill="#475569">2020</text>
+        <text x="636" y="294" font-size="11" fill="#475569">2030</text>
+        <text x="805" y="294" font-size="11" fill="#475569">2040</text>`;
+      let msg = "";
+      if (!p.cb && !p.dc) {
+        msg = `<strong>Conclusion Illustrated (H1 — Indicator Trap Overshoot):</strong> Headline canopy reaches ${cov.toFixed(1)}%, yet deep soil moisture drops to ${moist.toFixed(3)} (&lt;0.62) and resilience collapses to ${res.toFixed(3)} (Ontological Gap = ${gap.toFixed(3)}).`;
+      } else if (p.dc && !p.cb) {
+        msg = `<strong>Conclusion Illustrated (H2 — Partial Sufficiency of Dual-Clock Alone):</strong> Reallocating funds toward native polycultures slows water loss (${moist.toFixed(3)}) and lifts resilience to ${res.toFixed(3)}, but without an automatic spending brake, overplanting still erodes ecosystem resilience.`;
+      } else {
+        msg = `<strong>Conclusion Illustrated (H3 — Coverage–Resilience Trade-Off &amp; Re-coupling):</strong> Activating the biophysical Circuit Breaker from ${p.yr} trades lower headline canopy (${cov.toFixed(1)}%) for substantially higher terminal resilience (${res.toFixed(3)}), preserved soil water (${moist.toFixed(3)}), and a closed Ontological Gap (${gap.toFixed(3)}).`;
+      }
+      document.getElementById("insight").innerHTML = msg;
+    }
+    update("S3");
+  </script>
+</body>
+</html>
